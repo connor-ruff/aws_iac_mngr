@@ -55,6 +55,14 @@
   tbody tr:last-child td { border-bottom: 0; }
   th.l, td.l { text-align: left; }
   .rank { font-weight: 700; font-size: 17px; width: 2.6em; }
+  .move { width: 3.6em; padding-left: 0; padding-right: 4px; text-align: left; font-size: 13px; font-weight: 700; white-space: nowrap; }
+  .move.up { color: #16a34a; }
+  .move.down { color: #dc2626; }
+  .move.same { color: var(--muted); font-weight: 500; }
+  @media (prefers-color-scheme: dark) {
+    .move.up { color: #4ade80; }
+    .move.down { color: #f87171; }
+  }
   .team { font-weight: 600; overflow-wrap: anywhere; }
   .score { font-weight: 700; }
   .top td { background: color-mix(in srgb, var(--accent) 8%, transparent); }
@@ -77,6 +85,8 @@
     background: var(--line); transition: opacity .35s ease;
   }
   td.team .reveal::after { left: 0; width: 11em; }
+  td.move .reveal::after { left: 0; width: 2em; }
+  body.present .move { font-size: 18px; width: 4em; }
   td.score .reveal::after { right: 0; width: 4.5em; }
   tr.masked .reveal > span { opacity: 0; }
   tr:not(.masked) .reveal::after { opacity: 0; }
@@ -108,12 +118,13 @@
       <thead>
         <tr>
           <th>#</th>
+          <th class="move"></th>
           <th class="l">Team</th>
           <th>SlopCS</th>
         </tr>
       </thead>
       <tbody id="rows">
-        <tr><td colspan="3" class="state">Loading rankings…</td></tr>
+        <tr><td colspan="4" class="state">Loading rankings…</td></tr>
       </tbody>
     </table>
   </div>
@@ -137,6 +148,17 @@
     document.getElementById('meta').textContent =
       `${seasonLabel(data.league_start_year)} season · Through week ${data.through_week} · Updated ${updated.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`;
 
+    // Movement vs. last week: green ▲n up, red ▼n down, "–" unchanged, blank if no prior week.
+    // No tooltips in present mode: they would leak masked rows on hover.
+    const tip = (t) => PRESENT ? '' : `title="${t}"`;
+    const move = (r) => {
+      if (r.last_week_rank == null) return '<td class="move"></td>';
+      const d = r.last_week_rank - r.rank;
+      if (d > 0) return `<td class="move up" ${tip(`Up ${d} from last week`)}>${cell(`▲${d}`)}</td>`;
+      if (d < 0) return `<td class="move down" ${tip(`Down ${-d} from last week`)}>${cell(`▼${-d}`)}</td>`;
+      return `<td class="move same" ${tip('No change from last week')}>${cell('–')}</td>`;
+    };
+
     const cell = (v) => PRESENT ? `<span class="reveal"><span>${v}</span></span>` : v;
     const rowHtml = (r, i) => {
       const cls = [];
@@ -146,6 +168,7 @@
       return `
       <tr class="${cls.join(' ')}">
         <td class="rank">${r.rank}</td>
+        ${move(r)}
         <td class="l team">${cell(esc(r.team))}</td>
         <td class="score">${cell(score(r.slopcs_score))}</td>
       </tr>`;
@@ -224,7 +247,7 @@
     .catch(() => {
       document.getElementById('meta').textContent = 'No rankings published yet.';
       document.getElementById('rows').innerHTML =
-        '<tr><td colspan="3" class="state">Rankings appear after the first week is scored. Check back Monday night.</td></tr>';
+        '<tr><td colspan="4" class="state">Rankings appear after the first week is scored. Check back Monday night.</td></tr>';
     });
 </script>
 </body>
