@@ -53,3 +53,6 @@ __pycache__/
 
 # Locally generated build artifacts (e.g. placeholder Lambda zips)
 .build/
+
+# macOS Finder metadata
+.DS_Store
