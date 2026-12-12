@@ -19,6 +19,7 @@ Snowflake external functions work by calling an HTTP endpoint (API Gateway) whic
 | `POST /lambda-ebird-general-refresher` | `lambda-ebird-general-refresher` |
 | `POST /lambda-zeta-ball-refresh` | `lambda-zeta-ball-api-to-sf` |
 | `POST /lambda-zeta-ball-walter-refresh` | `lambda-zeta-ball-walter-api-to-sf` |
+| `POST /lambda-meta-ads-refresh` | `lambda-meta-ads-api-to-sf` |
 
 **Stage:** `prod`
 
@@ -33,5 +34,6 @@ Snowflake external functions work by calling an HTTP endpoint (API Gateway) whic
 | `route_ebird.tf` | ebird resource, method, integration, method response, Lambda permission + imports |
 | `route_zeta_ball.tf` | zeta ball resource, method, integration, method response, Lambda permission + imports |
 | `route_zeta_ball_walter.tf` | Walter API route: resource, method, integration, method response, Lambda permission (new, no imports) |
+| `route_meta_ads.tf` | Meta Ads API route: resource, method, integration, method response, Lambda permission (new, no imports) |
 | `deployment.tf` | `aws_api_gateway_deployment` + `aws_api_gateway_stage` + imports |
 | `api_gateway.md` | This file |

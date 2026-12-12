@@ -9,6 +9,8 @@ resource "aws_api_gateway_deployment" "prod" {
       aws_api_gateway_integration.zeta_ball_post.uri,
       aws_api_gateway_resource.zeta_ball_walter.id,
       aws_api_gateway_integration.zeta_ball_walter_post.uri,
+      aws_api_gateway_resource.meta_ads.id,
+      aws_api_gateway_integration.meta_ads_post.uri,
     ]))
   }
 

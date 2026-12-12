@@ -28,6 +28,12 @@ resource "aws_api_gateway_rest_api" "snowflake_ext_func" {
         Principal = { AWS = "arn:aws:sts::${local.account_id}:assumed-role/sf-external-function-role/snowflake" }
         Action    = "execute-api:Invoke"
         Resource  = "arn:aws:execute-api:${local.region}:${local.account_id}:${local.api_id}/*/POST/lambda-zeta-ball-walter-refresh"
+      },
+      {
+        Effect    = "Allow"
+        Principal = { AWS = "arn:aws:sts::${local.account_id}:assumed-role/sf-external-function-role/snowflake" }
+        Action    = "execute-api:Invoke"
+        Resource  = "arn:aws:execute-api:${local.region}:${local.account_id}:${local.api_id}/*/POST/lambda-meta-ads-refresh"
       }
     ]
   })
