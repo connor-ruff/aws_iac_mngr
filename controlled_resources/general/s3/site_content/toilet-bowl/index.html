@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14110d">
+<title>Toilet Bowl — Week 16</title>
+<style>
+  :root { --bg:#14110d; --card:#1f1a14; --ink:#f1e8d8; --mute:#a39683; --line:#3a3228; --lead:#e9b44c; --live:#4cd37b; --soon:#8fb8ff; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html { -webkit-text-size-adjust:100%; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.35 system-ui,-apple-system,Segoe UI,sans-serif; }
+  main { max-width:720px; margin:0 auto; padding:0 8px calc(28px + env(safe-area-inset-bottom)); }
+  h1 { text-align:center; margin:14px 0 2px; font-size:22px; }
+  .sub { text-align:center; color:var(--mute); font-size:12px; margin-bottom:10px; }
+
+  /* Sticky scoreboard so totals stay visible while scrolling the lineups */
+  .score { position:sticky; top:0; z-index:5; display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); gap:6px; align-items:center;
+           background:var(--card); border:1px solid var(--line); border-radius:12px; padding:10px 6px; box-shadow:0 6px 12px rgba(0,0,0,.4); }
+  .team { text-align:center; min-width:0; }
+  .team .name { font-weight:600; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .team .pts { font-size:34px; font-weight:700; line-height:1.1; font-variant-numeric:tabular-nums; }
+  .team.lead .pts { color:var(--lead); }
+  .team .proj { color:var(--mute); font-size:12px; }
+  .team .tally { font-size:11px; color:var(--mute); margin-top:3px; }
+  .vs { color:var(--mute); font-size:12px; }
+
+  .lineup { margin-top:10px; background:var(--card); border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+  .row { display:grid; grid-template-columns:minmax(0,1fr) 36px minmax(0,1fr); align-items:stretch; border-top:1px solid var(--line); }
+  .row:first-child { border-top:0; }
+  .slot { display:flex; align-items:center; justify-content:center; color:var(--mute); font-size:11px; font-weight:600; background:rgba(0,0,0,.18); }
+  .half { display:flex; align-items:center; gap:6px; padding:7px 7px; min-width:0; }
+  .half.r { flex-direction:row-reverse; text-align:right; }
+  .who { flex:1; min-width:0; }
+  .nm { font-size:14px; font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .st { font-size:11px; color:var(--mute); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .num { text-align:right; font-variant-numeric:tabular-nums; min-width:42px; }
+  .half.r .num { text-align:left; }
+  .num b { display:block; font-size:16px; }
+  .num i { display:block; font-style:normal; font-size:11px; color:var(--mute); }
+
+  /* Game state: text + color + marker, so it isn't color-only */
+  .half::before { content:""; flex:none; width:4px; align-self:stretch; border-radius:2px; background:var(--soon); opacity:.55; }
+  .half.live::before { background:var(--live); opacity:1; animation:pulse 1.4s ease-in-out infinite; }
+  .half.final::before { background:var(--mute); opacity:.35; }
+  .half.bye::before { background:transparent; border:1px dashed var(--mute); width:3px; }
+  .half.final .nm { color:#d9cfbd; }
+  .live .st { color:var(--live); font-weight:600; }
+  .soon .st { color:var(--soon); }
+  @keyframes pulse { 50% { opacity:.35; } }
+  @media (prefers-reduced-motion: reduce) { .half.live::before { animation:none; } }
+
+  .legend { display:flex; flex-wrap:wrap; justify-content:center; gap:4px 14px; margin:12px 0 4px; font-size:12px; color:var(--mute); }
+  .legend span::before { content:""; display:inline-block; width:4px; height:11px; border-radius:2px; margin-right:5px; vertical-align:-1px; background:var(--soon); opacity:.6; }
+  .legend .l::before { background:var(--live); opacity:1; } .legend .f::before { background:var(--mute); opacity:.4; }
+  .legend .b::before { background:transparent; border:1px dashed var(--mute); width:3px; opacity:1; }
+  .note { text-align:center; color:var(--mute); font-size:11px; margin:6px 10px; }
+  .bar { display:flex; justify-content:center; gap:12px; align-items:center; margin-top:12px; color:var(--mute); font-size:12px; }
+  button { background:var(--card); color:var(--ink); border:1px solid var(--line); border-radius:10px; padding:0 18px; min-height:44px; font-size:15px; cursor:pointer; }
+  .err { color:#ff8a7a; text-align:center; margin-top:10px; font-size:14px; }
+  @media (max-width:359px) {
+    .row { grid-template-columns:minmax(0,1fr) 30px minmax(0,1fr); }
+    .half { padding:6px 4px; gap:4px; }
+    .nm { font-size:13px; } .num { min-width:36px; } .num b { font-size:14px; }
+    .opp { display:none; } .team .pts { font-size:28px; } .team .tally { font-size:10px; }
+  }
+  @media (min-width:560px) { .nm { font-size:15px; } .team .pts { font-size:44px; } h1 { font-size:26px; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>🚽 Toilet Bowl</h1>
+  <div class="sub">Week 16 · live from Sleeper</div>
+  <div class="score" id="score"><div class="vs" style="grid-column:1/-1;text-align:center">loading…</div></div>
+  <div class="lineup" id="tbl"></div>
+  <div class="legend"><span class="l">Live</span><span class="f">Final</span><span>Yet to play</span><span class="b">Bye week</span></div>
+  <div class="note">Small gray numbers are Sleeper's pre-game projections, scored with this league's rules (kicker long-FG bonus approximated).</div>
+  <div class="err" id="err"></div>
+  <div class="bar"><button id="refresh">Refresh</button><span id="stamp">loading…</span></div>
+</main>
+<script>
+const LEAGUE = "1380999967312736256", WEEK = 16, SEASON = 2026;
+const TEAMS = [
+  { roster: 5, name: "Slop Slop",         owner: "SlopSlop" },
+  { roster: 1, name: "Far East Movement", owner: "MIKEBEEBE" },
+];
+// Starter order from the league's roster_positions (non-bench)
+const SLOTS = ["QB","QB","RB","RB","RB","RB","WR","WR","WR","WR","TE","TE","FLEX","FLEX","SFLX","K","DEF"];
+const API = "https://api.sleeper.app/v1";
+// League scoring_settings (non-zero), applied to Sleeper's projected stat lines.
+// Verified against Sleeper's actual week-15 points for 101 starters: 0.00 difference.
+const SCORING = {"sack":1.0,"pass_int":-2.0,"fgmiss_50p":-1.0,"pts_allow_0":5.0,"pass_2pt":2.0,"yds_allow_450_499":-5.0,"st_td":6.0,"fgm_yds_over_30":0.1,"rec_td":6.0,"yds_allow_400_449":-3.0,"xpmiss":-41.0,"rush_td":6.0,"yds_allow_550p":-7.0,"yds_allow_350_399":-1.0,"fgm":3.0,"rec_2pt":2.0,"fgmiss_30_39":-4.0,"rec":0.5,"yds_allow_200_299":2.0,"pts_allow_14_20":1.0,"def_2pt":2.0,"int":2.0,"def_st_fum_rec":2.0,"fum_lost":-2.0,"pts_allow_1_6":4.0,"fgmiss_20_29":-10.0,"yds_allow_500_549":-6.0,"xpm":1.0,"fgmiss_0_19":-10.0,"rush_2pt":2.0,"fum_rec":2.0,"def_st_td":6.0,"fgm_50p":5.0,"def_td":6.0,"safe":10.0,"pass_yd":0.04,"fgmiss_40_49":-3.0,"pass_td":4.0,"yds_allow_100_199":3.0,"rush_yd":0.1,"yds_allow_0_100":5.0,"pts_allow_28_34":-1.0,"pts_allow_35p":-4.0,"fum_rec_td":6.0,"rec_yd":0.1,"pts_allow_7_13":3.0};
+const $ = id => document.getElementById(id);
+let names = {}, proj = {}, projAt = 0, games = [];
+
+async function loadNames() {
+  try { names = await (await fetch("players.json")).json(); } catch (e) { names = {}; }
+}
+// Fallback: full player DB (14 MB), cached in localStorage for a day, only if an ID is unknown
+async function fullDb() {
+  const c = JSON.parse(localStorage.getItem("tb_players") || "null");
+  if (c && Date.now() - c.at < 864e5) return c.d;
+  const all = await (await fetch(API + "/players/nfl")).json();
+  const d = {};
+  for (const k in all) { const p = all[k]; d[k] = { n: p.full_name || ((p.first_name||"")+" "+(p.last_name||"")).trim(), p: p.position, t: p.team }; }
+  try { localStorage.setItem("tb_players", JSON.stringify({ at: Date.now(), d })); } catch (e) {}
+  return d;
+}
+async function loadProj() {
+  if (Date.now() - projAt < 600000) return; // CDN caches this for 10 min
+  try {
+    const q = ["QB","RB","WR","TE","K","DEF"].map(p => "position[]=" + p).join("&");
+    const rows = await (await fetch(`https://api.sleeper.com/projections/nfl/${SEASON}/${WEEK}?season_type=regular&${q}`)).json();
+    const out = {};
+    for (const r of rows) {
+      const s = r.stats || {};
+      let pts = 0;
+      for (const k in SCORING) pts += (s[k] || 0) * SCORING[k];
+      // Not in projections: kicker yards-over-30 bonus. Approximate from total FG yards.
+      if (s.fgm) pts += Math.max(0, (s.fgm_yds || 0) - 30 * s.fgm) * SCORING.fgm_yds_over_30;
+      out[String(r.player_id)] = pts;
+    }
+    proj = out; projAt = Date.now();
+  } catch (e) { /* projections are optional */ }
+}
+// NFL schedule with per-game status. CDN caches 10 min, so bust it to ~once a minute per viewer.
+async function loadGames() {
+  try {
+    const all = await (await fetch(`https://api.sleeper.com/schedule/nfl/regular/${SEASON}?_=${Math.floor(Date.now()/60000)}`)).json();
+    games = all.filter(g => g.week === WEEK);
+  } catch (e) { /* keep last known */ }
+}
+
+const fmt = n => (n ?? 0).toFixed(2);
+const pj = id => proj[id] == null ? "–" : proj[id].toFixed(1);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
+function info(id) { return names[id] || { n: id, p: "", t: "" }; }
+function shortName(p) {
+  if (p.p === "DEF") return (p.n || "").split(" ").pop() + " D";
+  const parts = (p.n || "").split(" ");
+  if (parts.length < 2) return p.n || "";
+  const f = parts[0];
+  return (f === f.toUpperCase() ? f : f[0] + ".") + " " + parts.slice(1).join(" ");
+}
+const todayStr = () => new Date().toLocaleDateString("en-CA");
+function dayLabel(date) {
+  if (date === todayStr()) return "Today";
+  return new Date(date + "T12:00:00").toLocaleDateString(undefined, { weekday: "short" });
+}
+// -> { state: live|final|soon|bye|unk, text }
+function gameState(team, pts) {
+  if (!team) return { state: "unk", label: "", opp: "" };
+  const g = games.find(g => g.home === team || g.away === team);
+  if (!g) return { state: "bye", label: "BYE", opp: "" };
+  const opp = g.home === team ? "vs " + g.away : "@ " + g.home;
+  if (g.status === "complete") return { state: "final", label: "Final", opp };
+  // Anything that isn't pre_game/complete counts as in progress; also catches a stale schedule
+  if (g.status !== "pre_game" || (pts && pts !== 0)) return { state: "live", label: "LIVE", opp };
+  return { state: "soon", label: dayLabel(g.date), opp };
+}
+
+async function load() {
+  $("err").textContent = "";
+  try {
+    const [ms] = await Promise.all([
+      fetch(`${API}/league/${LEAGUE}/matchups/${WEEK}`, { cache: "no-store" }).then(r => r.json()),
+      loadProj(), loadGames(),
+    ]);
+    const sides = TEAMS.map(t => ({ ...t, m: ms.find(m => m.roster_id === t.roster) }));
+    if (sides.some(s => !s.m)) throw new Error("Roster not found in matchup data");
+    if (sides.some(s => s.m.starters.some(id => !names[id]))) {
+      try { Object.assign(names, await fullDb()); } catch (e) {}
+    }
+    for (const s of sides) {
+      s.proj = s.m.starters.reduce((a, id) => a + (proj[id] || 0), 0);
+      s.st = s.m.starters.map((id, i) => gameState(info(id).t || (info(id).p === "DEF" ? id : ""), s.m.starters_points[i]));
+      const c = k => s.st.filter(x => x.state === k).length;
+      s.tally = `${c("final")} final · ${c("live")} live · ${c("soon")} to play` + (c("bye") ? ` · ${c("bye")} bye` : "");
+    }
+    const [a, b] = sides;
+    const lead = a.m.points > b.m.points ? 0 : b.m.points > a.m.points ? 1 : -1;
+    $("score").innerHTML = sides.map((s, i) => `
+      <div class="team ${lead === i ? "lead" : ""}"><div class="name">${esc(s.name)}</div>
+        <div class="pts">${fmt(s.m.points)}</div>
+        <div class="proj">proj ${projAt ? s.proj.toFixed(1) : "–"}</div>
+        <div class="tally">${s.tally}</div></div>`
+    ).join('<div class="vs">vs</div>');
+
+    const half = (s, i, side) => {
+      const id = s.m.starters[i], p = info(id), g = s.st[i], pts = s.m.starters_points[i];
+      const sub = esc(g.label) + (g.opp ? `<span class="opp"> · ${esc(g.opp)}</span>` : "");
+      return `<div class="half ${side} ${g.state}"><div class="who"><div class="nm">${esc(shortName(p))}</div><div class="st">${sub}</div></div>
+        <div class="num"><b>${fmt(pts)}</b><i>${pj(id)}</i></div></div>`;
+    };
+    $("tbl").innerHTML = SLOTS.map((slot, i) =>
+      `<div class="row">${half(a, i, "l")}<div class="slot">${slot}</div>${half(b, i, "r")}</div>`).join("");
+    $("stamp").textContent = "Updated " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  } catch (e) {
+    $("err").textContent = "Couldn't load Sleeper data: " + e.message;
+  }
+}
+$("refresh").onclick = load;
+document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+loadNames().then(load);
+setInterval(() => { if (!document.hidden) load(); }, 60000);
+</script>
+</body>
+</html>
