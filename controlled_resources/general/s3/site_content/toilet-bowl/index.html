@@ -32,9 +32,12 @@
   .half { display:flex; align-items:center; gap:6px; padding:7px 7px; min-width:0; }
   .half.r { flex-direction:row-reverse; text-align:right; }
   .who { flex:1; min-width:0; }
-  .nm { font-size:14px; font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .nm { font-size:14px; font-weight:500; display:flex; align-items:baseline; gap:3px; min-width:0; }
+  .half.r .nm { justify-content:flex-end; }
+  .nt { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
+  .pp { flex:none; font-size:9px; font-weight:600; color:var(--mute); border:1px solid var(--line); border-radius:3px; padding:0 2px; line-height:13px; }
   .st { font-size:11px; color:var(--mute); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .num { text-align:right; font-variant-numeric:tabular-nums; min-width:42px; }
+  .num { text-align:right; font-variant-numeric:tabular-nums; min-width:38px; }
   .half.r .num { text-align:left; }
   .num b { display:block; font-size:16px; }
   .num i { display:block; font-style:normal; font-size:11px; color:var(--mute); }
@@ -189,7 +192,7 @@ async function load() {
     const half = (s, i, side) => {
       const id = s.m.starters[i], p = info(id), g = s.st[i], pts = s.m.starters_points[i];
       const sub = esc(g.label) + (g.opp ? `<span class="opp"> · ${esc(g.opp)}</span>` : "");
-      return `<div class="half ${side} ${g.state}"><div class="who"><div class="nm">${esc(shortName(p))}</div><div class="st">${sub}</div></div>
+      return `<div class="half ${side} ${g.state}"><div class="who"><div class="nm"><span class="nt">${esc(shortName(p))}</span>${/FLEX|SFLX/.test(SLOTS[i]) ? `<span class="pp">${esc(p.p)}</span>` : ""}</div><div class="st">${sub}</div></div>
         <div class="num"><b>${fmt(pts)}</b><i>${pj(id)}</i></div></div>`;
     };
     $("tbl").innerHTML = SLOTS.map((slot, i) =>
