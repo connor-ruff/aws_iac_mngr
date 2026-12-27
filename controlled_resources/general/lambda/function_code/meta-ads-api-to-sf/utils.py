@@ -27,6 +27,15 @@ S3_PREFIX = 'books/meta'
 # cutoff; it only needs to finish before the lambda's own timeout. Leave this much headroom to write to S3.
 S3_WRITE_HEADROOM_SECONDS = 20
 
+# Kept here rather than in the generated meta_fields.py: a chosen subset of AdCreative fields, enough to describe the
+# ad and find where it links to. Without naming them, the `creative` field on an ad is only its ID.
+CREATIVE_FIELDS = [
+    'id', 'name', 'title', 'body', 'status', 'object_type', 'call_to_action_type',
+    'link_url', 'object_url', 'link_destination_display_url', 'template_url',
+    'object_story_spec', 'asset_feed_spec', 'object_story_id', 'effective_object_story_id',
+    'instagram_permalink_url', 'image_url', 'thumbnail_url', 'video_id',
+]
+
 # Fields in the SDK's menus that the API rejects for this app/token, without naming the field in the error
 # (so the retry logic in fetch_pages can't discover them). Found by probing the live API on 2026-12-12.
 # Fields the API *does* name in its error are dropped automatically at run time, so this list only needs
@@ -35,6 +44,7 @@ EXCLUDED_FIELDS = {
     'campaigns': set(),
     'adsets': {'special_ad_categories', 'full_funnel_exploration_mode'},
     'ads': {'special_ad_categories', 'placement'},
+    'creatives': set(),
     # configurable_* need a customization_name filter on the request; the rest were removed after API v19.0
     'insights': {
         'age_targeting', 'gender_targeting', 'labels', 'location',
@@ -53,6 +63,7 @@ FIELD_MENUS = {
     'campaigns': CAMPAIGN_FIELDS,
     'adsets': ADSET_FIELDS,
     'ads': AD_FIELDS,
+    'creatives': CREATIVE_FIELDS,
     'insights': INSIGHTS_FIELDS,
 }
 
@@ -245,6 +256,9 @@ def pull(mode, inputs, deadline):
             },
             deadline,
         )
+    if mode == 'creatives':
+        # the account's creative library; it takes no effective_status filter
+        return fetch_pages(token, f'{AD_ACCOUNT}/adcreatives', usable_fields(mode), {}, deadline)
     # campaigns / adsets / ads: full snapshot of every status, including archived and deleted
     return fetch_pages(
         token,

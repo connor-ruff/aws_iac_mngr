@@ -13,10 +13,11 @@ from utils import *
 #
 # Modes (first argument of the external function):
 #   campaigns / adsets / ads : no inputs (full snapshot of every status)
+#   creatives                : no inputs (the ad account's creative library)
 #   insights                 : input_field_1 = since (YYYY-MM-DD), input_field_2 = until (YYYY-MM-DD),
 #                              input_field_3 = level (account|campaign|adset|ad). All optional:
 #                              defaults are the last 30 days at ad level.
-MODES = ('campaigns', 'adsets', 'ads', 'insights')
+MODES = ('campaigns', 'adsets', 'ads', 'creatives', 'insights')
 
 
 def lambda_handler(event, context):
