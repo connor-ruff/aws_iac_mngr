@@ -255,17 +255,35 @@ def pull(mode, inputs, deadline):
     )
 
 
-def run_job(mode, inputs, run_ts, seconds_available):
-    """The async worker: pull everything, upload all pages, then write the manifest LAST.
+def run_folder(mode, run_ts):
+    return f'{S3_PREFIX}/{mode}/{run_ts}'
 
-    All-or-nothing: pages are uploaded only after the whole pull succeeded, and the `<stem>_manifest.json`
-    (status SUCCESS or FAILED) is always written at the end, so a poller can treat its existence as "done".
+
+def manifest_key(mode, inputs):
+    """Fixed per mode (and per level for insights), so each run overwrites the last and readers know the path up front."""
+    name = f"manifest_{inputs['level']}.json" if mode == 'insights' else 'manifest.json'
+    return f'{S3_PREFIX}/{mode}/{name}'
+
+
+def new_manifest(mode, inputs, run_ts, status):
+    return {
+        'status': status, 'run_id': run_ts, 'mode': mode, 'inputs': inputs, 'api_version': API_VERSION,
+        'files': [], 'row_count': 0, 'dropped_fields': [],
+    }
+
+
+def write_manifest(manifest):
+    drop_file_in_s3(manifest, manifest_key(manifest['mode'], manifest['inputs']))
+
+
+def run_job(mode, inputs, run_ts, seconds_available):
+    """The async worker: pull everything, upload all pages to the run's folder, then write the manifest LAST.
+
+    All-or-nothing: pages are uploaded only after the whole pull succeeded. The manifest (IN_PROGRESS since the
+    request was accepted) is then overwritten with SUCCESS or FAILED, so a poller waits for it to leave IN_PROGRESS.
     """
     stem = file_stem(mode, inputs, run_ts)
-    manifest = {
-        'status': 'FAILED', 'mode': mode, 'inputs': inputs, 'api_version': API_VERSION,
-        'run_ts': run_ts, 'files': [], 'row_count': 0, 'dropped_fields': [],
-    }
+    manifest = new_manifest(mode, inputs, run_ts, 'FAILED')
     try:
         deadline = time.time() + seconds_available - S3_WRITE_HEADROOM_SECONDS
         pages, dropped = pull(mode, inputs, deadline)
@@ -273,12 +291,12 @@ def run_job(mode, inputs, run_ts, seconds_available):
         print(f'{stem}: {rows} rows in {len(pages)} pages; dropped fields: {dropped}')
         keys = []
         for n, page in enumerate(pages, start=1):
-            key = f'{S3_PREFIX}/{mode}/{stem}_p{n:03d}.json'
+            key = f'{run_folder(mode, run_ts)}/{stem}_p{n:03d}.json'
             drop_file_in_s3(page.get('data', []), key)  # bare array of row objects, so Snowflake can STRIP_OUTER_ARRAY
             keys.append(key)
         manifest.update(status='SUCCESS', files=keys, row_count=rows, dropped_fields=dropped)
     except Exception as e:
         print('Pull failed:', repr(e))
         manifest['error'] = str(e)
-    drop_file_in_s3(manifest, f'{S3_PREFIX}/{mode}/{stem}_manifest.json')
+    write_manifest(manifest)
     return manifest

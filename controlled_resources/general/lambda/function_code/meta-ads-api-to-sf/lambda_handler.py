@@ -4,11 +4,12 @@ from utils import *
 
 # Triggered from a Snowflake external function (via API Gateway, which cuts off at 29s). The Meta pulls take longer
 # than that (ads ~25s, full-field insights much more), so the handler works in two steps:
-#   1. External-function invocation: validate the request, re-invoke THIS lambda asynchronously, and return
-#      'STARTED' to Snowflake immediately.
+#   1. External-function invocation: validate the request, write the manifest with status IN_PROGRESS, re-invoke
+#      THIS lambda asynchronously, and return {status: STARTED, run_id, manifest_key} to Snowflake immediately.
 #   2. Async worker invocation (event has "async_worker"): do the pull, upload the raw JSON pages to
-#      s3://<bucket>/books/meta/<mode>/ (each file is a bare JSON array of row objects), and write
-#      <stem>_manifest.json last (status SUCCESS or FAILED).
+#      s3://<bucket>/books/meta/<mode>/<run_id>/ (each file is a bare JSON array of row objects), and overwrite
+#      the manifest last (status SUCCESS or FAILED).
+# The manifest is books/meta/<mode>/manifest.json (manifest_<level>.json for insights).
 #
 # Modes (first argument of the external function):
 #   campaigns / adsets / ads : no inputs (full snapshot of every status)
@@ -37,12 +38,18 @@ def lambda_handler(event, context):
             raise ValueError(f'Unknown mode: {mode}')
         inputs = parse_inputs(mode, input_fields)
         run_ts = run_timestamp()
-        boto3.client('lambda').invoke(
-            FunctionName=context.function_name,
-            InvocationType='Event',
-            Payload=json.dumps({'async_worker': True, 'mode': mode, 'inputs': inputs, 'run_ts': run_ts}),
-        )
-        result = 'STARTED'
+        # Written before returning, so a caller never reads the previous run's manifest
+        write_manifest(new_manifest(mode, inputs, run_ts, 'IN_PROGRESS'))
+        try:
+            boto3.client('lambda').invoke(
+                FunctionName=context.function_name,
+                InvocationType='Event',
+                Payload=json.dumps({'async_worker': True, 'mode': mode, 'inputs': inputs, 'run_ts': run_ts}),
+            )
+        except Exception as e:
+            write_manifest({**new_manifest(mode, inputs, run_ts, 'FAILED'), 'error': str(e)})
+            raise
+        result = {'status': 'STARTED', 'run_id': run_ts, 'manifest_key': manifest_key(mode, inputs)}
         print(f'Started async {mode} pull: {file_stem(mode, inputs, run_ts)}')
     except Exception as e:
         print('Refresh failed:', repr(e))
