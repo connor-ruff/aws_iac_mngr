@@ -77,7 +77,7 @@
   <div class="score" id="score"><div class="vs" style="grid-column:1/-1;text-align:center">loading…</div></div>
   <div class="lineup" id="tbl"></div>
   <div class="legend"><span class="l">Live</span><span class="f">Final</span><span>Yet to play</span><span class="b">Bye week</span></div>
-  <div class="note">Small gray numbers are Sleeper's pre-game projections, scored with this league's rules (kicker long-FG bonus approximated).</div>
+  <div class="note">Small gray numbers are Sleeper's pre-game projections, scored with this league's rules (kicker long-FG bonus approximated). Team "proj" uses actual points for players whose game is final, and pre-game projections for everyone else.</div>
   <div class="err" id="err"></div>
   <div class="bar"><button id="refresh">Refresh</button><span id="stamp">loading…</span></div>
 </main>
@@ -175,8 +175,9 @@ async function load() {
       try { Object.assign(names, await fullDb()); } catch (e) {}
     }
     for (const s of sides) {
-      s.proj = s.m.starters.reduce((a, id) => a + (proj[id] || 0), 0);
       s.st = s.m.starters.map((id, i) => gameState(info(id).t || (info(id).p === "DEF" ? id : ""), s.m.starters_points[i]));
+      // Blended team projection: actual points once a player's game is final, pre-game projection until then
+      s.proj = s.m.starters.reduce((a, id, i) => a + ((s.st[i].state === "final" ? s.m.starters_points[i] : proj[id]) || 0), 0);
       const c = k => s.st.filter(x => x.state === k).length;
       s.tally = `${c("final")} final · ${c("live")} live · ${c("soon")} to play` + (c("bye") ? ` · ${c("bye")} bye` : "");
     }
