@@ -67,6 +67,14 @@ FIELD_MENUS = {
     'insights': INSIGHTS_FIELDS,
 }
 
+# Insights modes, one per level. Each is its own mode so it gets its own S3 folder and manifest.
+INSIGHTS_MODES = {
+    'insights_ad_daily': 'ad',
+    'insights_adset_daily': 'adset',
+    'insights_campaign_daily': 'campaign',
+    'insights_account_daily': 'account',
+}
+
 # Meta error codes for throttling (app/user/ad-account level)
 RATE_LIMIT_CODES = {4, 17, 32, 613, 80000, 80004}
 
@@ -222,35 +230,32 @@ def run_timestamp():
 
 def parse_inputs(mode, input_fields):
     """Validate/normalize the optional input fields for a mode. Raises ValueError on bad input."""
-    if mode != 'insights':
+    if mode not in INSIGHTS_MODES:
         return {}
-    since, until, level = (list(input_fields) + [None] * 3)[:3]
-    level = level or 'ad'
-    if level not in ('account', 'campaign', 'adset', 'ad'):
-        raise ValueError(f'Invalid insights level: {level}')
+    since, until = (list(input_fields) + [None] * 2)[:2]
     today = datetime.datetime.now(datetime.timezone.utc).date()
     until = until or today.isoformat()
     since = since or (today - datetime.timedelta(days=30)).isoformat()
     for d in (since, until):
         datetime.date.fromisoformat(d)  # raises ValueError on a bad date
-    return {'since': since, 'until': until, 'level': level}
+    return {'since': since, 'until': until}
 
 
 def file_stem(mode, inputs, run_ts):
-    if mode == 'insights':
-        return f"insights_{inputs['level']}_{inputs['since']}_{inputs['until']}_{run_ts}"
+    if mode in INSIGHTS_MODES:
+        return f"{mode}_{inputs['since']}_{inputs['until']}_{run_ts}"
     return f'{mode}_{run_ts}'
 
 
 def pull(mode, inputs, deadline):
     """Run the API pull for a mode. Returns (pages, dropped_fields)."""
     token = get_access_token()
-    if mode == 'insights':
+    if mode in INSIGHTS_MODES:
         return fetch_insights_async(
             token,
             usable_fields('insights'),
             {
-                'level': inputs['level'],
+                'level': INSIGHTS_MODES[mode],
                 'time_increment': 1,
                 'time_range': json.dumps({'since': inputs['since'], 'until': inputs['until']}),
             },
@@ -273,10 +278,9 @@ def run_folder(mode, run_ts):
     return f'{S3_PREFIX}/{mode}/{run_ts}'
 
 
-def manifest_key(mode, inputs):
-    """Fixed per mode (and per level for insights), so each run overwrites the last and readers know the path up front."""
-    name = f"manifest_{inputs['level']}.json" if mode == 'insights' else 'manifest.json'
-    return f'{S3_PREFIX}/{mode}/{name}'
+def manifest_key(mode):
+    """Fixed per mode, so each run overwrites the last and readers know the path up front."""
+    return f'{S3_PREFIX}/{mode}/manifest.json'
 
 
 def new_manifest(mode, inputs, run_ts, status):
@@ -287,7 +291,7 @@ def new_manifest(mode, inputs, run_ts, status):
 
 
 def write_manifest(manifest):
-    drop_file_in_s3(manifest, manifest_key(manifest['mode'], manifest['inputs']))
+    drop_file_in_s3(manifest, manifest_key(manifest['mode']))
 
 
 def run_job(mode, inputs, run_ts, seconds_available):

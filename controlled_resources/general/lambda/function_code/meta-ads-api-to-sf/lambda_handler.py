@@ -9,15 +9,15 @@ from utils import *
 #   2. Async worker invocation (event has "async_worker"): do the pull, upload the raw JSON pages to
 #      s3://<bucket>/books/meta/<mode>/<run_id>/ (each file is a bare JSON array of row objects), and overwrite
 #      the manifest last (status SUCCESS or FAILED).
-# The manifest is books/meta/<mode>/manifest.json (manifest_<level>.json for insights).
+# The manifest is books/meta/<mode>/manifest.json.
 #
 # Modes (first argument of the external function):
 #   campaigns / adsets / ads : no inputs (full snapshot of every status)
 #   creatives                : no inputs (the ad account's creative library)
-#   insights                 : input_field_1 = since (YYYY-MM-DD), input_field_2 = until (YYYY-MM-DD),
-#                              input_field_3 = level (account|campaign|adset|ad). All optional:
-#                              defaults are the last 30 days at ad level.
-MODES = ('campaigns', 'adsets', 'ads', 'creatives', 'insights')
+#   insights_ad_daily / insights_adset_daily / insights_campaign_daily / insights_account_daily :
+#                              daily insights at that level. input_field_1 = since (YYYY-MM-DD),
+#                              input_field_2 = until (YYYY-MM-DD). Both optional: default is the last 30 days.
+MODES = ('campaigns', 'adsets', 'ads', 'creatives', *INSIGHTS_MODES)
 
 
 def lambda_handler(event, context):
@@ -50,7 +50,7 @@ def lambda_handler(event, context):
         except Exception as e:
             write_manifest({**new_manifest(mode, inputs, run_ts, 'FAILED'), 'error': str(e)})
             raise
-        result = {'status': 'STARTED', 'run_id': run_ts, 'manifest_key': manifest_key(mode, inputs)}
+        result = {'status': 'STARTED', 'run_id': run_ts, 'manifest_key': manifest_key(mode)}
         print(f'Started async {mode} pull: {file_stem(mode, inputs, run_ts)}')
     except Exception as e:
         print('Refresh failed:', repr(e))
